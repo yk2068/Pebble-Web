@@ -10,6 +10,7 @@ import { stopSync } from "@/lib/api";
 import { useSyncMutation } from "@/hooks/mutations/useSyncMutation";
 import {
   pendingMailOpsSummaryQueryKey,
+  useAccountsQuery,
   usePendingMailOpsSummary,
 } from "@/hooks/queries";
 
@@ -51,6 +52,13 @@ export default function StatusBar() {
   const setRealtimeStatus = useUIStore((s) => s.setRealtimeStatus);
   const notificationsEnabled = useUIStore((s) => s.notificationsEnabled);
   const activeAccountId = useMailStore((s) => s.activeAccountId);
+  const { data: accounts = [] } = useAccountsQuery();
+  // Overview mode (no single active account) still needs a working sync
+  // button, so fall back to every configured account.
+  const syncAccountIds = activeAccountId
+    ? [activeAccountId]
+    : accounts.map((account) => account.id);
+  const canSync = syncAccountIds.length > 0;
   const syncMutation = useSyncMutation();
   const queryClient = useQueryClient();
   const { data: pendingOpsSummary } = usePendingMailOpsSummary(activeAccountId);
@@ -154,14 +162,16 @@ export default function StatusBar() {
   }, [setRealtimeStatus]);
 
   async function handleSync() {
-    if (!activeAccountId) return;
+    if (!canSync) return;
     if (syncStatus === "syncing") {
-      try { await stopSync(activeAccountId); } catch {}
+      await Promise.all(
+        syncAccountIds.map((accountId) => stopSync(accountId).catch(() => undefined)),
+      );
       updateSyncStatus("idle");
     } else {
       updateSyncStatus("syncing");
       try {
-        await syncMutation.mutateAsync(activeAccountId);
+        await Promise.all(syncAccountIds.map((accountId) => syncMutation.mutateAsync(accountId)));
       } catch {
         updateSyncStatus("error");
       }
@@ -231,18 +241,18 @@ export default function StatusBar() {
           )}
           <button
             onClick={handleSync}
-            disabled={!activeAccountId}
+            disabled={!canSync}
             title={syncStatus === "syncing" ? t("status.stopSync") : t("status.syncNow")}
             aria-label={syncStatus === "syncing" ? t("status.stopSync") : t("status.syncNow")}
             style={{
               background: "none",
               border: "none",
-              cursor: activeAccountId ? "pointer" : "default",
+              cursor: canSync ? "pointer" : "default",
               padding: "2px",
               color: "var(--color-text-secondary)",
               display: "flex",
               alignItems: "center",
-              opacity: activeAccountId ? 1 : 0.4,
+              opacity: canSync ? 1 : 0.4,
             }}
           >
             <RefreshCw
