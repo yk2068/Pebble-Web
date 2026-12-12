@@ -16,6 +16,11 @@ pub enum TranslateProviderConfig {
         text_param: String,
         result_path: String,
     },
+    #[serde(rename = "bing")]
+    Bing {
+        #[serde(default)]
+        endpoint: Option<String>,
+    },
     #[serde(rename = "llm")]
     LLM {
         endpoint: String,

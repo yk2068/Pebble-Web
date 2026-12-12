@@ -695,7 +695,8 @@
     "connectionOk": "连接正常: {{result}}",
     "testFailed": "测试失败: {{error}}",
     "privacyNotice": "翻译功能将把选中的文本发送给第三方翻译服务，您的邮件内容将离开本设备。",
-    "acceptAndContinue": "我已了解，继续"
+    "acceptAndContinue": "我已了解，继续",
+    "bingHint": "Bing 网页版免费接口，无需密钥；留空则使用 https://cn.bing.com/translator。"
   },
   "selection": {
     "actions": "选中文本操作",

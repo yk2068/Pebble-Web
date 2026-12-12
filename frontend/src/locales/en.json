@@ -695,7 +695,8 @@
     "connectionOk": "Connection OK: {{result}}",
     "testFailed": "Test failed: {{error}}",
     "privacyNotice": "Translation will send the selected text to a third-party translation service. Your email content will leave this device.",
-    "acceptAndContinue": "I understand, continue"
+    "acceptAndContinue": "I understand, continue",
+    "bingHint": "Bing web endpoint, no API key required. Leave empty to use https://cn.bing.com/translator."
   },
   "selection": {
     "actions": "Selected text actions",

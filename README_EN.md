@@ -13,7 +13,7 @@ Pebble Web is a self-hosted web email client derived from the desktop [Pebble](h
 - Batch actions: archive, delete, mark read/unread, star
 - Labels and Kanban: custom labels, mail task board, context notes
 - Snooze workflow for deferred messages
-- Translation integrations for DeepLX, DeepL, generic translation services, and LLM-based translation
+- Translation integrations for Bing (free, no API key), DeepLX, DeepL, generic translation services, and LLM-based translation
 - Privacy protection: remote images are blocked by default, with trusted sender support
 - Attachment upload staging and authenticated downloads
 - WebDAV settings backup and restore

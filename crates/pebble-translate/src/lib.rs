@@ -1,3 +1,4 @@
+pub mod bing;
 pub mod deepl;
 pub mod deeplx;
 pub mod generic;
@@ -70,6 +71,9 @@ impl TranslateService {
                     to,
                 )
                 .await
+            }
+            TranslateProviderConfig::Bing { endpoint } => {
+                bing::translate(&client, endpoint.as_deref(), text, from, to).await
             }
             TranslateProviderConfig::LLM {
                 endpoint,

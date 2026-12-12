@@ -8,13 +8,14 @@ import {
 import { useToastStore } from "@/stores/toast.store";
 import { extractErrorMessage } from "../../lib/extractErrorMessage";
 
-type ProviderType = "deeplx" | "deepl" | "generic_api" | "llm";
+type ProviderType = "deeplx" | "deepl" | "generic_api" | "llm" | "bing";
 
 const PROVIDER_OPTIONS: { value: ProviderType; label: string }[] = [
   { value: "deeplx", label: "DeepLX" },
   { value: "deepl", label: "DeepL" },
   { value: "generic_api", label: "Generic API" },
   { value: "llm", label: "LLM" },
+  { value: "bing", label: "Bing (free)" },
 ];
 
 const labelStyle: React.CSSProperties = {
@@ -69,6 +70,9 @@ export default function TranslateTab() {
   const [genericTextParam, setGenericTextParam] = useState("text");
   const [genericResultPath, setGenericResultPath] = useState("data");
 
+  // Bing fields
+  const [bingEndpoint, setBingEndpoint] = useState("");
+
   // LLM fields
   const [llmEndpoint, setLlmEndpoint] = useState("");
   const [llmApiKey, setLlmApiKey] = useState("");
@@ -109,6 +113,9 @@ export default function TranslateTab() {
           setGenericTextParam(parsed.text_param || "text");
           setGenericResultPath(parsed.result_path || "data");
           break;
+        case "bing":
+          setBingEndpoint(parsed.endpoint || "");
+          break;
         case "llm":
           setLlmEndpoint(parsed.endpoint || "");
           setLlmApiKey(parsed.api_key || "");
@@ -138,6 +145,8 @@ export default function TranslateTab() {
           text_param: genericTextParam,
           result_path: genericResultPath,
         });
+      case "bing":
+        return JSON.stringify({ type: "bing", endpoint: bingEndpoint || null });
       case "llm":
         return JSON.stringify({
           type: "llm",
@@ -238,6 +247,26 @@ export default function TranslateTab() {
               </label>
             </div>
           </>
+        );
+
+      case "bing":
+        return (
+          <div style={fieldGroupStyle}>
+            <label htmlFor="translate-bing-endpoint" style={labelStyle}>{t("translate.endpoint")}</label>
+            <input
+              id="translate-bing-endpoint"
+              name="bing_endpoint"
+              type="url"
+              style={inputStyle}
+              value={bingEndpoint}
+              onChange={(e) => setBingEndpoint(e.target.value)}
+              placeholder="https://cn.bing.com/translator"
+              autoComplete="off"
+            />
+            <p style={{ fontSize: "12px", color: "var(--color-text-secondary)", marginTop: "6px" }}>
+              {t("translate.bingHint")}
+            </p>
+          </div>
         );
 
       case "generic_api":

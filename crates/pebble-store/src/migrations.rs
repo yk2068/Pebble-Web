@@ -2,7 +2,7 @@ use pebble_core::{build_snippet, PebbleError, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashSet;
 
-const CURRENT_VERSION: u32 = 20;
+const CURRENT_VERSION: u32 = 21;
 const ACCOUNT_COLOR_PRESETS: [&str; 12] = [
     "#0ea5e9", "#22c55e", "#f59e0b", "#8b5cf6", "#f43f5e", "#14b8a6", "#6366f1", "#f97316",
     "#06b6d4", "#ec4899", "#84cc16", "#3b82f6",
@@ -1012,6 +1012,30 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
             CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_enabled
                 ON webhook_endpoints(is_enabled, notify_on_new_mail);",
         )?;
+        set_schema_version(&tx, 20)?;
+        tx.commit()?;
+    }
+
+    if version < 21 {
+        let tx = conn.unchecked_transaction()?;
+        // SQLite 改不了 CHECK 约束，只能重建表。translate_config 至多一行，
+        // 直接搬过去即可。
+        if table_exists(&tx, "translate_config")? {
+            tx.execute_batch(
+                "CREATE TABLE translate_config_v21 (
+                    id TEXT PRIMARY KEY DEFAULT 'active',
+                    provider_type TEXT NOT NULL CHECK(provider_type IN ('deeplx', 'deepl', 'generic_api', 'llm', 'bing')),
+                    config TEXT NOT NULL DEFAULT '{}',
+                    is_enabled INTEGER NOT NULL DEFAULT 1,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
+                INSERT INTO translate_config_v21 (id, provider_type, config, is_enabled, created_at, updated_at)
+                    SELECT id, provider_type, config, is_enabled, created_at, updated_at FROM translate_config;
+                DROP TABLE translate_config;
+                ALTER TABLE translate_config_v21 RENAME TO translate_config;",
+            )?;
+        }
         set_schema_version(&tx, CURRENT_VERSION)?;
         tx.commit()?;
     }
@@ -1151,7 +1175,7 @@ CREATE TABLE IF NOT EXISTS rules (
 
 CREATE TABLE IF NOT EXISTS translate_config (
     id TEXT PRIMARY KEY DEFAULT 'active',
-    provider_type TEXT NOT NULL CHECK(provider_type IN ('deeplx', 'deepl', 'generic_api', 'llm')),
+    provider_type TEXT NOT NULL CHECK(provider_type IN ('deeplx', 'deepl', 'generic_api', 'llm', 'bing')),
     config TEXT NOT NULL DEFAULT '{}',
     is_enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
