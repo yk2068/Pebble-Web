@@ -42,3 +42,17 @@ export function logout(): void {
 export function isAuthenticated(): boolean {
   return !!localStorage.getItem("pebble_token");
 }
+
+// Obtain a session without asking for a password. A deployment that leaves
+// PEBBLE_PASSWORD unset issues a long-lived token here, so the login page only
+// appears when the server actually requires a password.
+export async function ensureSession(): Promise<boolean> {
+  if (isAuthenticated()) return true;
+  try {
+    const { data } = await axios.post<{ token: string }>("/api/v1/auth/login", {});
+    localStorage.setItem("pebble_token", data.token);
+    return true;
+  } catch {
+    return false;
+  }
+}

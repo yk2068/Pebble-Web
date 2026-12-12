@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from "
 import i18next from "i18next";
 import Layout from "./app/Layout";
 import { logStartupTiming } from "@/lib/startupTiming";
-import { isAuthenticated } from "./api-client";
+import { ensureSession, isAuthenticated } from "./api-client";
 import { LoginPage } from "./features/auth/LoginPage";
 
 class ErrorBoundary extends Component<
@@ -51,7 +51,22 @@ class ErrorBoundary extends Component<
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(isAuthenticated());
+  const initialAuthed = isAuthenticated();
+  const [authed, setAuthed] = useState(initialAuthed);
+  const [sessionChecked, setSessionChecked] = useState(initialAuthed);
+
+  useEffect(() => {
+    if (sessionChecked) return;
+    let cancelled = false;
+    ensureSession().then((ok) => {
+      if (cancelled) return;
+      setAuthed(ok);
+      setSessionChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionChecked]);
 
   useEffect(() => {
     logStartupTiming("react app mounted");
@@ -72,10 +87,19 @@ export default function App() {
     }, remaining);
   }, []);
 
+  if (!sessionChecked) {
+    return null;
+  }
+
   if (!authed) {
     return (
       <ErrorBoundary>
-        <LoginPage onLogin={() => setAuthed(true)} />
+        <LoginPage
+          onLogin={() => {
+            setAuthed(true);
+            setSessionChecked(true);
+          }}
+        />
       </ErrorBoundary>
     );
   }
