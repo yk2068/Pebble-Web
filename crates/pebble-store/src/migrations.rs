@@ -1019,10 +1019,20 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
     if version < 21 {
         let tx = conn.unchecked_transaction()?;
         // SQLite 改不了 CHECK 约束，只能重建表。translate_config 至多一行，
-        // 直接搬过去即可。
-        if table_exists(&tx, "translate_config")? {
+        // 直接搬过去即可。只在现有约束还没放开 bing 时才重建，重复执行无副作用。
+        let needs_rebuild = table_exists(&tx, "translate_config")?
+            && !tx
+                .query_row(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name='translate_config'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .map(|sql| sql.contains("'bing'"))
+                .unwrap_or(false);
+        if needs_rebuild {
             tx.execute_batch(
-                "CREATE TABLE translate_config_v21 (
+                "DROP TABLE IF EXISTS translate_config_v21;
+                CREATE TABLE translate_config_v21 (
                     id TEXT PRIMARY KEY DEFAULT 'active',
                     provider_type TEXT NOT NULL CHECK(provider_type IN ('deeplx', 'deepl', 'generic_api', 'llm', 'bing')),
                     config TEXT NOT NULL DEFAULT '{}',
