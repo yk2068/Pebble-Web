@@ -19,6 +19,7 @@ import { useEffect, lazy, Suspense, Component, type ReactNode, type ErrorInfo } 
 import { createLazyViewPreloader, scheduleLazyViewPreload } from "./lazyViewPreload";
 import { useRealtimePreferenceSync } from "./useRealtimePreferenceSync";
 import { useRealtimeSyncTriggers } from "./useRealtimeSyncTriggers";
+import { useAutoSyncOnOpen } from "./useAutoSyncOnOpen";
 import { useNotificationOpenNavigation } from "./useNotificationOpenNavigation";
 import { useMailtoOpen } from "./useMailtoOpen";
 import AppBackground from "./AppBackground";
@@ -74,6 +75,7 @@ export default function Layout() {
   useNetworkStatus();
   useRealtimePreferenceSync();
   useRealtimeSyncTriggers();
+  useAutoSyncOnOpen();
   useNotificationOpenNavigation();
   useMailtoOpen();
 
