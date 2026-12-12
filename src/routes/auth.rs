@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct LoginRequest {
+    #[serde(default)]
     pub password: String,
 }
 
@@ -18,11 +19,13 @@ pub async fn login(
     State(state): State<AppStateRef>,
     Json(body): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, ApiError> {
-    if !verify_password(&body.password, &state.config.password_hash) {
+    if !state.config.auth_disabled && !verify_password(&body.password, &state.config.password_hash)
+    {
         return Err(ApiError::Unauthorized("Invalid password".to_string()));
     }
 
-    let token = create_token(&state.config.jwt_secret, 7)
+    let expiry_days = if state.config.auth_disabled { 3650 } else { 7 };
+    let token = create_token(&state.config.jwt_secret, expiry_days)
         .map_err(|e| ApiError::Internal(format!("Token creation failed: {e}")))?;
 
     Ok(Json(LoginResponse { token }))

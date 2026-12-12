@@ -81,6 +81,7 @@ impl AppState {
                 password_hash: String::new(),
                 jwt_secret: String::new(),
                 realtime_preference: "balanced".into(),
+                auth_disabled: true,
             },
             store,
             search,

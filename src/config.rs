@@ -7,6 +7,9 @@ pub struct Config {
     pub password_hash: String,
     pub jwt_secret: String,
     pub realtime_preference: String,
+    /// True when PEBBLE_PASSWORD is unset or empty: every request is treated as
+    /// authenticated, which is only safe for a single-user loopback deployment.
+    pub auth_disabled: bool,
 }
 
 pub fn realtime_poll_interval(mode: &str) -> Option<u64> {
@@ -22,7 +25,8 @@ pub fn realtime_poll_interval(mode: &str) -> Option<u64> {
 impl Config {
     pub fn from_env() -> Result<Self, String> {
         let password = std::env::var("PEBBLE_PASSWORD")
-            .map_err(|_| "PEBBLE_PASSWORD env var is required".to_string())?;
+            .ok()
+            .filter(|value| !value.trim().is_empty());
 
         let jwt_secret = std::env::var("PEBBLE_JWT_SECRET")
             .map_err(|_| "PEBBLE_JWT_SECRET env var is required".to_string())?;
@@ -31,9 +35,13 @@ impl Config {
             return Err("PEBBLE_JWT_SECRET must be changed from the default value".to_string());
         }
 
-        if is_insecure_default_password(&password) {
-            return Err("PEBBLE_PASSWORD must be changed from the default value".to_string());
+        if let Some(password) = password.as_deref() {
+            if is_insecure_default_password(password) {
+                return Err("PEBBLE_PASSWORD must be changed from the default value".to_string());
+            }
         }
+
+        let auth_disabled = password.is_none();
 
         let port = std::env::var("PEBBLE_PORT")
             .unwrap_or_else(|_| "8080".to_string())
@@ -57,8 +65,11 @@ impl Config {
             );
         }
 
-        let password_hash = crate::auth::hash_password(&password)
-            .map_err(|e| format!("Failed to hash password: {e}"))?;
+        let password_hash = match password.as_deref() {
+            Some(password) => crate::auth::hash_password(password)
+                .map_err(|e| format!("Failed to hash password: {e}"))?,
+            None => String::new(),
+        };
 
         Ok(Self {
             port,
@@ -66,6 +77,7 @@ impl Config {
             password_hash,
             jwt_secret,
             realtime_preference,
+            auth_disabled,
         })
     }
 

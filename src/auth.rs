@@ -79,9 +79,18 @@ pub fn validate_token(token: &str, secret: &str) -> Result<Claims, String> {
 
 pub async fn auth_middleware(
     jwt_secret: String,
+    auth_disabled: bool,
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
+    if auth_disabled {
+        request.extensions_mut().insert(AuthSession {
+            token_digest: String::new(),
+            expires_at: i64::MAX,
+        });
+        return Ok(next.run(request).await);
+    }
+
     let auth_header = request
         .headers()
         .get(header::AUTHORIZATION)

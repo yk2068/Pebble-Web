@@ -35,6 +35,7 @@ use tower_http::services::{ServeDir, ServeFile};
 
 pub fn build_router(state: AppStateRef, static_dir: &str) -> Router {
     let jwt_secret = state.config.jwt_secret.clone();
+    let auth_disabled = state.config.auth_disabled;
 
     let public_routes = Router::new()
         .route("/api/v1/health", get(health::health))
@@ -267,7 +268,7 @@ pub fn build_router(state: AppStateRef, static_dir: &str) -> Router {
         // Sync
         .route("/api/v1/sync/trigger", post(sync::trigger_sync))
         .layer(middleware::from_fn(move |req, next| {
-            crate::auth::auth_middleware(jwt_secret.clone(), req, next)
+            crate::auth::auth_middleware(jwt_secret.clone(), auth_disabled, req, next)
         }))
         .layer(DefaultBodyLimit::max(128 * 1024 * 1024));
 
@@ -304,6 +305,7 @@ mod tests {
             password_hash: "test-password-hash".to_string(),
             jwt_secret: "test-jwt-secret-with-at-least-32-chars".to_string(),
             realtime_preference: "balanced".to_string(),
+            auth_disabled: true,
         })
         .unwrap();
 

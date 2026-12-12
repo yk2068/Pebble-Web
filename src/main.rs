@@ -60,7 +60,7 @@ async fn main() {
 
     let app = routes::build_router(state.clone(), &static_dir);
 
-    let addr = format!("0.0.0.0:{port}");
+    let addr = format!("127.0.0.1:{port}");
     info!("Pebble Web listening on {addr}");
     let listener = TcpListener::bind(&addr).await.expect("Failed to bind");
     axum::serve(listener, app)
