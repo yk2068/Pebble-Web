@@ -6,3 +6,4 @@ frontend/dist/
 *.swo
 data/
 docs/
+logs/

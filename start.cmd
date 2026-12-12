@@ -9,4 +9,5 @@ for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
   set "line=%%A"
   if not "!line!"=="" if not "!line:~0,1!"=="#" set "%%A=%%B"
 )
-"%~dp0target\release\pebble-web.exe"
+if not exist "%~dp0logs" mkdir "%~dp0logs"
+"%~dp0target\release\pebble-web.exe" >> "%~dp0logs\pebble-web.log" 2>&1
