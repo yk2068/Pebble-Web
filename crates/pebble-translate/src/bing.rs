@@ -9,6 +9,9 @@ use crate::types::TranslateResult;
 const DEFAULT_PAGE: &str = "https://cn.bing.com/translator";
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const SESSION_MAX_AGE: Duration = Duration::from_secs(30 * 60);
+/// 网页版单次请求有字符上限，超出会直接报错，所以按行切块发送。
+const MAX_CHUNK_CHARS: usize = 900;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
 struct Session {
     ig: String,
@@ -91,10 +94,72 @@ fn parse_abuse(body: &str) -> Option<(String, String, Duration)> {
 }
 
 fn base_origin(page: &str) -> String {
-    match (page.find("://"), page[8.min(page.len())..].find('/')) {
-        (Some(scheme_end), Some(path_end)) => page[..scheme_end + 3 + path_end].to_string(),
-        _ => "https://cn.bing.com".to_string(),
+    let fallback = || "https://cn.bing.com".to_string();
+    let url = match reqwest::Url::parse(page) {
+        Ok(url) => url,
+        Err(_) => return fallback(),
+    };
+    let host = match url.host_str() {
+        Some(host) => host,
+        None => return fallback(),
+    };
+    match url.port() {
+        Some(port) => format!("{}://{host}:{port}", url.scheme()),
+        None => format!("{}://{host}", url.scheme()),
     }
+}
+
+/// 按行聚合成不超过 `MAX_CHUNK_CHARS` 的块；单行本身超限时按字符硬切，
+/// 保证不会把多字节字符截断。
+fn split_chunks(text: &str) -> Vec<String> {
+    if text.chars().count() <= MAX_CHUNK_CHARS {
+        return vec![text.to_string()];
+    }
+
+    let mut pieces: Vec<String> = Vec::new();
+    for line in text.split('\n') {
+        if line.chars().count() <= MAX_CHUNK_CHARS {
+            pieces.push(line.to_string());
+            continue;
+        }
+        let mut buf = String::new();
+        let mut count = 0usize;
+        for ch in line.chars() {
+            if count == MAX_CHUNK_CHARS {
+                pieces.push(std::mem::take(&mut buf));
+                count = 0;
+            }
+            buf.push(ch);
+            count += 1;
+        }
+        if !buf.is_empty() {
+            pieces.push(buf);
+        }
+    }
+
+    let mut chunks: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut count = 0usize;
+    for piece in pieces {
+        let piece_len = piece.chars().count();
+        if count > 0 && count + 1 + piece_len > MAX_CHUNK_CHARS {
+            chunks.push(std::mem::take(&mut current));
+            count = 0;
+        }
+        if count > 0 {
+            current.push('\n');
+            count += 1;
+        }
+        current.push_str(&piece);
+        count += piece_len;
+    }
+    if !current.is_empty() {
+        chunks.push(current);
+    }
+    if chunks.is_empty() {
+        chunks.push(text.to_string());
+    }
+    chunks
 }
 
 async fn fetch_session(client: &reqwest::Client, page: &str) -> Result<Session> {
@@ -102,6 +167,7 @@ async fn fetch_session(client: &reqwest::Client, page: &str) -> Result<Session> 
         .get(page)
         .header(reqwest::header::USER_AGENT, USER_AGENT)
         .header(reqwest::header::ACCEPT_LANGUAGE, "zh-CN,zh;q=0.9,en;q=0.8")
+        .timeout(REQUEST_TIMEOUT)
         .send()
         .await
         .map_err(|e| PebbleError::Translate(format!("Bing session request failed: {e}")))?;
@@ -180,6 +246,7 @@ async fn request_translation(
         .header(reqwest::header::USER_AGENT, USER_AGENT)
         .header(reqwest::header::REFERER, page)
         .header(reqwest::header::ORIGIN, origin)
+        .timeout(REQUEST_TIMEOUT)
         .form(&[
             ("fromLang", bing_lang(from)),
             ("to", bing_lang(to)),
@@ -209,6 +276,25 @@ async fn request_translation(
     })
 }
 
+async fn translate_chunks(
+    client: &reqwest::Client,
+    page: &str,
+    session: &Session,
+    chunks: &[String],
+    from: &str,
+    to: &str,
+) -> Result<String> {
+    let mut parts: Vec<String> = Vec::with_capacity(chunks.len());
+    for chunk in chunks {
+        if chunk.trim().is_empty() {
+            parts.push(String::new());
+            continue;
+        }
+        parts.push(request_translation(client, page, session, chunk, from, to).await?);
+    }
+    Ok(parts.join("\n"))
+}
+
 pub async fn translate(
     client: &reqwest::Client,
     endpoint: Option<&str>,
@@ -220,9 +306,10 @@ pub async fn translate(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or(DEFAULT_PAGE);
+    let chunks = split_chunks(text);
 
     if let Some(session) = cached_session() {
-        match request_translation(client, page, &session, text, from, to).await {
+        match translate_chunks(client, page, &session, &chunks, from, to).await {
             Ok(translated) => {
                 return Ok(TranslateResult {
                     segments: build_segments(text, &translated),
@@ -234,7 +321,7 @@ pub async fn translate(
     }
 
     let session = fetch_session(client, page).await?;
-    let translated = request_translation(client, page, &session, text, from, to).await?;
+    let translated = translate_chunks(client, page, &session, &chunks, from, to).await?;
     store_session(session);
 
     Ok(TranslateResult {
