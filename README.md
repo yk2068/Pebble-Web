@@ -1,5 +1,17 @@
 # Pebble Web
 
+> [!IMPORTANT]
+> **本仓库是 [Pebble-Web](https://github.com/QingJ01/Pebble-Web) 的 Fork**
+
+## 定制改动点
+
+- 服务只监听 `127.0.0.1`，不对外网卡暴露
+- 未设置 `PEBBLE_PASSWORD` 时进入免密码模式，所有请求直接放行，前端启动自动领取长效 token，不显示登录页
+- 新增 `bing` 翻译 provider，免密钥，自动抓取会话 token
+- `translate_config` 迁移至 v21，`provider_type` 允许 `bing`
+- 网页图标使用桌面端应用图标
+- 附 Windows 启动脚本 `start.cmd`，日志写入 `logs/`
+
 中文 | [English](./README_EN.md)
 
 Pebble Web 是一个可自托管的 Web 邮件客户端，基于桌面端 [Pebble](https://github.com/QingJ01/Pebble) 改造而来，默认面向中文用户编写文档，支持 Docker 部署和浏览器访问。
